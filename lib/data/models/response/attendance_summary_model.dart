@@ -48,7 +48,11 @@ class AttendanceSummary {
     final modes = <WorkMode, int>{};
     if (json['by_work_mode'] is Map) {
       (json['by_work_mode'] as Map).forEach((key, value) {
-        modes[WorkModeX.parse(key.toString())] = asInt(value);
+        // Kunci yang tidak dikenal diabaikan, bukan dipetakan ke WFO.
+        final name = key.toString().toLowerCase();
+        for (final mode in WorkMode.values) {
+          if (mode.value == name) modes[mode] = asInt(value);
+        }
       });
     }
 

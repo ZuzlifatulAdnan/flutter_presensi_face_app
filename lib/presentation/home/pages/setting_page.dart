@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_absensi_app/core/core.dart';
+import 'package:flutter_absensi_app/data/datasources/auth_local_datasource.dart';
 import 'package:flutter_absensi_app/presentation/auth/bloc/logout/logout_bloc.dart';
 import 'package:flutter_absensi_app/presentation/auth/pages/login_page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,7 +24,11 @@ class _SettingPageState extends State<SettingPage> {
         listener: (context, state) {
           state.maybeMap(
             orElse: () {},
-            success: (_) {
+            success: (_) async {
+              // Sesi lokal harus dihapus. Tanpa ini token lama tetap tersimpan
+              // dan aplikasi masuk ke menu utama saat dibuka lagi.
+              await AuthLocalDatasource().clearSession();
+              if (!context.mounted) return;
               context.pushReplacement(const LoginPage());
             },
             error: (value) {

@@ -134,7 +134,7 @@ class AttendanceShift {
 
   factory AttendanceShift.fromMap(Map<String, dynamic> json) =>
       AttendanceShift(
-        id: json['id'] as int?,
+        id: int.tryParse(json['id']?.toString() ?? ''),
         name: json['name']?.toString(),
         startTime: json['start_time']?.toString(),
         endTime: json['end_time']?.toString(),

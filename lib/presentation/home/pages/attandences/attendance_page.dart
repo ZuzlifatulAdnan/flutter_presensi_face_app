@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import 'package:flutter_absensi_app/core/helper/attendance_notification_service.dart';
 import 'package:flutter_absensi_app/core/helper/device_info_helper.dart';
 import 'package:flutter_absensi_app/core/helper/location_helper.dart';
 import 'package:flutter_absensi_app/core/ml/face_engine_provider.dart';
@@ -69,6 +70,10 @@ class _AttendancePageState extends State<AttendancePage> {
   String _photoName = 'selfie.jpg';
   bool _faceVerified = false;
 
+  /// True sejak presensi dikirim sampai bloc menerima hasilnya. Mencegah tap
+  /// ganda mengirim presensi dua kali sebelum state bloc sempat berubah.
+  bool _submitting = false;
+
   /// Jam server dipakai untuk tampilan waktu — jam perangkat bisa digeser.
   Timer? _clock;
   DateTime? _serverTime;
@@ -113,6 +118,8 @@ class _AttendancePageState extends State<AttendancePage> {
     } on LocationFailure catch (e) {
       if (!mounted) return;
       setState(() {
+        // Koordinat lama tidak boleh dipakai untuk presensi setelah GPS gagal.
+        _location = null;
         _locationError = e.message;
         _locatingUser = false;
       });
@@ -121,6 +128,7 @@ class _AttendancePageState extends State<AttendancePage> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
+        _location = null;
         _locationError = 'Gagal membaca lokasi. Coba lagi.';
         _locatingUser = false;
       });
@@ -242,38 +250,48 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   Future<void> _submit(AttendancePreCheck data) async {
+    // Tap kedua sebelum bloc masuk ke loading akan mengirim presensi dua kali;
+    // server menolak yang kedua sebagai "sudah absen".
+    if (_submitting) return;
+
     final error = _validate(data);
     if (error != null) {
       _showMessage(error, isError: true);
       return;
     }
+    _submitting = true;
 
-    final mode = _modeFor(data);
-    final photo = _photoBytes;
+    try {
+      final mode = _modeFor(data);
+      final photo = _photoBytes;
 
-    final request = CheckInOutRequestModel(
-      latitude: _location?.latitude.toString(),
-      longitude: _location?.longitude.toString(),
-      workMode: mode.value,
-      notes: _notesController.text,
-      address: _location?.address,
-      isMockLocation: _location?.isMocked,
-      deviceInfo: await DeviceInfoHelper.deviceInfo(),
-      accuracy: _location?.accuracy,
-      photo: photo == null
-          ? null
-          : UploadFile.bytes('photo', photo, filename: _photoName),
-    );
+      final request = CheckInOutRequestModel(
+        latitude: _location?.latitude.toString(),
+        longitude: _location?.longitude.toString(),
+        workMode: mode.value,
+        notes: _notesController.text,
+        address: _location?.address,
+        isMockLocation: _location?.isMocked,
+        deviceInfo: await DeviceInfoHelper.deviceInfo(),
+        accuracy: _location?.accuracy,
+        photo: photo == null
+            ? null
+            : UploadFile.bytes('photo', photo, filename: _photoName),
+      );
 
-    if (!mounted) return;
-    if (data.nextAction == NextAction.checkOut) {
-      context
-          .read<CheckoutAttendanceBloc>()
-          .add(CheckoutAttendanceEvent.submit(request));
-    } else {
-      context
-          .read<CheckinAttendanceBloc>()
-          .add(CheckinAttendanceEvent.submit(request));
+      if (!mounted) return;
+      if (data.nextAction == NextAction.checkOut) {
+        context
+            .read<CheckoutAttendanceBloc>()
+            .add(CheckoutAttendanceEvent.submit(request));
+      } else {
+        context
+            .read<CheckinAttendanceBloc>()
+            .add(CheckinAttendanceEvent.submit(request));
+      }
+    } catch (_) {
+      _submitting = false;
+      _showMessage('Gagal menyiapkan data presensi. Coba lagi.', isError: true);
     }
   }
 
@@ -290,6 +308,8 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   void _onSubmitted(String message, bool isCheckIn) {
+    // Absen sudah tercatat, jadi pengingat untuk langkah ini tidak perlu tampil.
+    AttendanceNotificationService().cancelRecordedReminder(isCheckIn: isCheckIn);
     context.read<IsCheckedinBloc>().add(const IsCheckedinEvent.isCheckedIn());
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -363,6 +383,7 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   void _onSubmitFailed(String message) {
+    _submitting = false;
     _showMessage(message, isError: true);
     // 409 (sudah absen / sedang cuti) mengubah keadaan di server, jadi
     // kelayakan presensi perlu dibaca ulang.

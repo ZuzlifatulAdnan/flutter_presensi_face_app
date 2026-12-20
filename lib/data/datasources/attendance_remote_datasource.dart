@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 
+import 'package:flutter_absensi_app/core/helper/distance_format.dart';
 import 'package:flutter_absensi_app/core/network/api_client.dart';
 import 'package:flutter_absensi_app/core/network/api_exception.dart';
 import 'package:flutter_absensi_app/data/models/request/checkinout_request_model.dart';
@@ -188,9 +189,7 @@ class AttendanceRemoteDatasource {
     if (distance == null) return message;
 
     final radius = e.numberFrom('radius_meters');
-    final jarak = distance < 1000
-        ? '${distance.round()} m'
-        : '${(distance / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+    final jarak = formatDistance(distance);
     final buffer = StringBuffer(message)..write(' Jarak Anda $jarak');
     if (radius != null) {
       buffer.write(' dari kantor (radius maksimal ${radius.round()} m).');

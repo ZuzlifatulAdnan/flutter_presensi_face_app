@@ -69,8 +69,7 @@ void main() async {
 
 /// Token ditolak server: bersihkan sesi dan kembalikan pengguna ke login.
 Future<void> _handleSessionExpired() async {
-  await AuthLocalDatasource().removeAuthData();
-  await AttendanceNotificationService().cancelShiftReminder();
+  await AuthLocalDatasource().clearSession();
 
   final navigator = appNavigatorKey.currentState;
   if (navigator == null) return;

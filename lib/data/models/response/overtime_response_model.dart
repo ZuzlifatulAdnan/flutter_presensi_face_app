@@ -76,17 +76,16 @@ class Overtime {
         document: json['document'],
         status: json['status'],
         notes: json['notes'],
-        approvedAt: json['approved_at'] == null
-            ? null
-            : DateTime.parse(json['approved_at']),
+        approvedAt: _parseDate(json['approved_at']),
         approvedBy: json['approved_by'],
-        createdAt: json['created_at'] == null
-            ? null
-            : DateTime.parse(json['created_at']),
-        updatedAt: json['updated_at'] == null
-            ? null
-            : DateTime.parse(json['updated_at']),
+        createdAt: _parseDate(json['created_at']),
+        updatedAt: _parseDate(json['updated_at']),
       );
+
+  /// Tanggal yang tidak bisa dibaca menjadi null, bukan melempar exception
+  /// dan menggagalkan seluruh daftar lembur.
+  static DateTime? _parseDate(dynamic value) =>
+      value == null ? null : DateTime.tryParse(value.toString());
 
   Map<String, dynamic> toMap() => {
         'id': id,

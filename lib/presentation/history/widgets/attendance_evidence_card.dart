@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter_absensi_app/core/helper/distance_format.dart';
 import 'package:flutter_absensi_app/core/theme/app_theme.dart';
 import 'package:flutter_absensi_app/data/models/response/attendance_response_model.dart';
 import 'package:flutter_absensi_app/presentation/leaves/pages/attachment_viewer_page.dart';
@@ -159,7 +160,7 @@ class _LegSection extends StatelessWidget {
           if (leg.distanceMeters != null)
             _Detail(
               icon: Icons.social_distance_rounded,
-              text: 'Jarak dari kantor: ${_distanceLabel(leg.distanceMeters!)}',
+              text: 'Jarak dari kantor: ${formatDistance(leg.distanceMeters!)}',
             ),
           if (leg.notes != null && leg.notes!.isNotEmpty)
             _Detail(icon: Icons.notes_rounded, text: leg.notes!),
@@ -167,10 +168,6 @@ class _LegSection extends StatelessWidget {
       ),
     );
   }
-
-  static String _distanceLabel(double meters) => meters < 1000
-      ? '${meters.round()} m'
-      : '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
 }
 
 class _PhotoThumb extends StatelessWidget {

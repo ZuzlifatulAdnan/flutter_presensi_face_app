@@ -35,6 +35,7 @@
 
     <application
         android:label="Absen DevTech"
+        android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:usesCleartextTraffic="false"

@@ -167,11 +167,13 @@ class _SplashPageState extends State<SplashPage>
     final shiftName = authData?.defaultShift?.name ??
         authData?.user?.shiftKerja?.name ??
         'Shift Kerja';
+    final shiftCrossDay = authData?.user?.shiftKerja?.isCrossDay ?? false;
 
     await AttendanceNotificationService().scheduleShiftReminder(
       shiftStartTime: shiftStart,
       shiftEndTime: shiftEnd,
       shiftName: shiftName,
+      shiftCrossDay: shiftCrossDay,
     );
   }
 

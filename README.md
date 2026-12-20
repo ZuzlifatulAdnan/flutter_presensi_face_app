@@ -32,6 +32,9 @@ versi minimum, dan mode pemeliharaan **diambil dari API** lewat
 - Token disimpan lokal; saat server menjawab **401**, sesi otomatis dibersihkan
   dan pengguna diarahkan kembali ke halaman masuk.
 - **Keluar dari semua perangkat** (`POST /api/logout-all`).
+- Keluar dari akun (Pengaturan atau Profil) menghapus sesi lokal dan membatalkan
+  pengingat absen yang sudah dijadwalkan. Sesi yang berakhir di server juga
+  memicu pembersihan yang sama.
 - Ubah password dengan aturan yang sama persis dengan validasi server:
   minimal 8 karakter, mengandung huruf dan angka, dan berbeda dari password
   lama. Perangkat lain otomatis dikeluarkan.
@@ -101,6 +104,18 @@ jadi aplikasi tidak menebak aturan sendiri dan server tetap memvalidasi ulang:
 - Mulai dan selesaikan lembur dengan dokumen pendukung.
 - **Notifikasi pengingat absen** terjadwal otomatis sesuai shift: 15 menit
   sebelum jam masuk dan tepat pada jam pulang.
+  - Hanya pada **hari kerja** (Senin–Jumat). Akhir pekan dilewati, sejalan
+    dengan aturan server.
+  - Dijadwalkan untuk **14 hari ke depan** dan diperbarui setiap aplikasi
+    dibuka. Pengguna yang tidak membuka aplikasi lebih dari dua minggu tidak
+    akan menerima pengingat setelah jadwal habis.
+  - Pengingat dibatalkan setelah absen masuk atau pulang tercatat, dan saat
+    keluar dari akun.
+  - Libur nasional dan libur perusahaan belum dikirim server ke aplikasi,
+    sehingga saat ini hanya akhir pekan yang dilewati.
+  - Jika izin alarm tepat waktu (exact alarm) ditolak di Android 12 ke atas,
+    pengingat tetap dijadwalkan dengan mode hemat sehingga bisa sedikit
+    terlambat, tetapi tidak hilang.
 
 ### 🎨 Tampilan
 
@@ -171,7 +186,9 @@ mode pemeliharaan **tidak perlu diubah di kode** — semuanya dibaca dari
 Sudah dikonfigurasi di repo dan tidak perlu diubah:
 
 - **Android** — `android/app/src/main/AndroidManifest.xml`: kamera, lokasi,
-  notifikasi, dan alarm terjadwal.
+  notifikasi, dan alarm terjadwal (`SCHEDULE_EXACT_ALARM` dan
+  `USE_EXACT_ALARM`). Pada Android 12 ke atas, izin alarm tepat waktu dapat
+  diminta dari Pengaturan sistem.
 - **iOS** — `ios/Runner/Info.plist`: `NSCameraUsageDescription`,
   `NSLocationWhenInUseUsageDescription`, `NSPhotoLibraryUsageDescription`,
   dan lainnya.
@@ -189,7 +206,7 @@ lib/
 │   ├── network/         # ApiClient & ApiException (envelope, multipart, error)
 │   ├── theme/           # Tema Material 3 yang mengikuti warna dari API
 │   ├── ml/              # FaceEngine + implementasi native / unsupported
-│   ├── helper/          # Lokasi, info perangkat, notifikasi
+│   ├── helper/          # Lokasi, info perangkat, notifikasi, aturan jadwal pengingat
 │   ├── components/      # Widget yang dipakai bersama
 │   ├── constants/       # Variables (baseUrl), warna
 │   └── extensions/      # Ekstensi Dart & BuildContext
@@ -231,6 +248,9 @@ Seluruh request melewati `ApiClient` ([`lib/core/network/api_client.dart`](lib/c
 2. Cek **mode pemeliharaan** dan **versi minimum** → tampilkan layar penghalang
    bila perlu.
 3. Cek sesi tersimpan → **Beranda** atau **Login**.
+4. Bila sudah masuk, jadwalkan ulang pengingat absen untuk 14 hari ke depan,
+   hanya pada hari kerja. Kegagalan di tahap ini tidak menghentikan proses
+   masuk.
 
 ### Presensi
 
@@ -264,7 +284,9 @@ flutter test      # unit test untuk model, parsing API, dan aturan validasi
 Cakupan test saat ini berfokus pada logika yang paling mudah salah dan paling
 mahal bila salah: perbandingan versi untuk wajib-update, parsing pre-check dan
 riwayat, aturan wajib foto/catatan per mode kerja, penanganan tanggal lintas
-timezone, kompatibilitas respons lama dan baru, serta aturan password.
+timezone, kompatibilitas respons lama dan baru, aturan password, serta aturan
+jadwal pengingat absen (hari kerja, akhir pekan, hari libur, shift lintas
+hari, dan pengingat yang sudah lewat).
 
 ---
 

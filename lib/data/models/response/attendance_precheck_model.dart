@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_absensi_app/core/helper/distance_format.dart';
 import 'package:flutter_absensi_app/data/models/response/app_settings_model.dart';
 import 'package:flutter_absensi_app/data/models/response/attendance_response_model.dart';
 
@@ -97,8 +98,7 @@ class AttendanceLocation {
   String get distanceLabel {
     final meters = distanceMeters;
     if (meters == null) return 'Jarak tidak diketahui';
-    if (meters < 1000) return '${meters.round()} m';
-    return '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
+    return formatDistance(meters);
   }
 }
 

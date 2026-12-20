@@ -66,6 +66,7 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
     if (latIn != null && lonIn != null) {
       setState(() => _isLoadingCheckinAddress = true);
       final address = await _getAddressFromCoordinates(latIn, lonIn);
+      if (!mounted) return;
       setState(() {
         _checkinAddress = address;
         _isLoadingCheckinAddress = false;
@@ -76,6 +77,7 @@ class _DetailHistoryPageState extends State<DetailHistoryPage> {
     if (latOut != null && lonOut != null) {
       setState(() => _isLoadingCheckoutAddress = true);
       final address = await _getAddressFromCoordinates(latOut, lonOut);
+      if (!mounted) return;
       setState(() {
         _checkoutAddress = address;
         _isLoadingCheckoutAddress = false;

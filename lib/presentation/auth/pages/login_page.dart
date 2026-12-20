@@ -365,6 +365,9 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                                           shiftStartTime: shiftStart,
                                           shiftEndTime: shiftEnd,
                                           shiftName: shiftName,
+                                          shiftCrossDay:
+                                              data.user?.shiftKerja?.isCrossDay ??
+                                                  false,
                                         );
                                       }
                                       if (context.mounted) {

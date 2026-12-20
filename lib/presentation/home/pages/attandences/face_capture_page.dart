@@ -110,6 +110,7 @@ class _FaceCapturePageState extends State<FaceCapturePage>
       // dan pengguna memang sudah punya data wajah tersimpan.
       final engineReady = FaceEngineProvider.isSupported;
       if (engineReady) await FaceEngineProvider.warmUp();
+      if (!mounted) return;
 
       var useLive = engineReady && widget.mode != FaceCaptureMode.photoOnly;
       if (useLive && widget.mode == FaceCaptureMode.verify) {
@@ -119,6 +120,7 @@ class _FaceCapturePageState extends State<FaceCapturePage>
       }
 
       _cameras = await availableCameras();
+      if (!mounted) return;
       if (_cameras.isEmpty) {
         setState(() {
           _initializing = false;
@@ -160,7 +162,12 @@ class _FaceCapturePageState extends State<FaceCapturePage>
 
     _controller = controller;
     await controller.initialize();
-    if (!mounted) return;
+    // Halaman bisa sudah ditutup selama kamera disiapkan; kamera harus
+    // dilepas di sini karena dispose() sudah lewat.
+    if (!mounted) {
+      await controller.dispose();
+      return;
+    }
 
     setState(() {
       _initializing = false;

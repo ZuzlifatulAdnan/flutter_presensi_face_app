@@ -8,6 +8,22 @@ import 'package:flutter_absensi_app/data/models/response/overtime_response_model
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
+/// Pesan untuk kegagalan jaringan (offline, DNS, timeout). Tanpa ini bloc
+/// tidak menerima apa pun dan tombol akan berputar selamanya.
+const String _networkError =
+    'Tidak dapat terhubung ke server. Periksa koneksi Anda.';
+
+const Duration _requestTimeout = Duration(seconds: 30);
+
+/// Unggahan dokumen butuh waktu lebih lama daripada request JSON biasa.
+const Duration _uploadTimeout = Duration(seconds: 90);
+
+Map<String, String> _jsonHeaders(String? token) => {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+
 class OvertimeRemoteDatasource {
   Future<Either<String, OvertimeResponseModel>> getOvertimes({
     String? month,
@@ -17,14 +33,14 @@ class OvertimeRemoteDatasource {
         ? Uri.parse('${Variables.baseUrl}/api/overtimes?month=$month')
         : Uri.parse('${Variables.baseUrl}/api/overtimes');
 
-    final response = await http.get(
-      url,
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${authData?.token}',
-      },
-    );
+    final http.Response response;
+    try {
+      response = await http
+          .get(url, headers: _jsonHeaders(authData?.token))
+          .timeout(_requestTimeout);
+    } catch (_) {
+      return const Left(_networkError);
+    }
 
     if (response.statusCode == 200) {
       return Right(OvertimeResponseModel.fromJson(response.body));
@@ -43,14 +59,14 @@ class OvertimeRemoteDatasource {
     final authData = await AuthLocalDatasource().getAuthData();
     final url = Uri.parse('${Variables.baseUrl}/api/overtime-status');
 
-    final response = await http.get(
-      url,
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${authData?.token}',
-      },
-    );
+    final http.Response response;
+    try {
+      response = await http
+          .get(url, headers: _jsonHeaders(authData?.token))
+          .timeout(_requestTimeout);
+    } catch (_) {
+      return const Left(_networkError);
+    }
 
     if (response.statusCode == 200) {
       return Right(OvertimeStatusResponseModel.fromJson(response.body));
@@ -74,20 +90,14 @@ class OvertimeRemoteDatasource {
       final authData = await AuthLocalDatasource().getAuthData();
       final url = Uri.parse('${Variables.baseUrl}/api/start-overtime');
 
-      // Log request details
+      // Log ringkas. Token dan isi respons sengaja tidak dicatat.
       developer.log(
         '🚀 START OVERTIME REQUEST',
         name: 'OvertimeRemoteDatasource',
       );
       developer.log('URL: $url', name: 'OvertimeRemoteDatasource');
-      developer.log('Notes: ${notes ?? "null"}', name: 'OvertimeRemoteDatasource');
-      developer.log('Reason: ${reason ?? "null"}', name: 'OvertimeRemoteDatasource');
       developer.log(
         'Document: ${startDocumentPath != null ? startDocumentPath.name : "null"}',
-        name: 'OvertimeRemoteDatasource',
-      );
-      developer.log(
-        'Token: ${authData?.token != null ? "Bearer ${authData!.token!.substring(0, 20)}..." : "null"}',
         name: 'OvertimeRemoteDatasource',
       );
 
@@ -97,11 +107,9 @@ class OvertimeRemoteDatasource {
 
       if (notes != null && notes.isNotEmpty) {
         request.fields['notes'] = notes;
-        developer.log('✅ Added notes field', name: 'OvertimeRemoteDatasource');
       }
       if (reason != null && reason.isNotEmpty) {
         request.fields['reason'] = reason;
-        developer.log('✅ Added reason field', name: 'OvertimeRemoteDatasource');
       }
       if (startDocumentPath != null) {
         final file = await http.MultipartFile.fromPath(
@@ -110,66 +118,46 @@ class OvertimeRemoteDatasource {
         );
         request.files.add(file);
         developer.log(
-          '✅ Added file: ${file.filename} (${file.length} bytes)',
+          'Added file: ${file.filename} (${file.length} bytes)',
           name: 'OvertimeRemoteDatasource',
         );
       }
 
-      developer.log('📤 Sending request...', name: 'OvertimeRemoteDatasource');
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
+      final streamedResponse = await request.send().timeout(_uploadTimeout);
+      final response = await http.Response.fromStream(streamedResponse)
+          .timeout(_uploadTimeout);
 
-      // Log response
       developer.log(
-        '📥 Response Status: ${response.statusCode}',
-        name: 'OvertimeRemoteDatasource',
-      );
-      developer.log(
-        '📥 Response Body: ${response.body}',
-        name: 'OvertimeRemoteDatasource',
-      );
-      developer.log(
-        '📥 Response Headers: ${response.headers}',
+        'Response Status: ${response.statusCode}',
         name: 'OvertimeRemoteDatasource',
       );
 
       if (response.statusCode == 201) {
-        developer.log('✅ SUCCESS', name: 'OvertimeRemoteDatasource');
         return Right(OvertimeSingleResponseModel.fromJson(response.body));
       } else {
-        developer.log('❌ FAILED', name: 'OvertimeRemoteDatasource');
         try {
           final decoded = jsonDecode(response.body) as Map<String, dynamic>;
           final errorMessage =
-              decoded['message']?.toString() ?? 'Failed to start overtime';
-          developer.log('Error Message: $errorMessage',
-              name: 'OvertimeRemoteDatasource');
-
-          // Log detailed error if available
-          if (decoded['errors'] != null) {
-            developer.log(
-              'Validation Errors: ${decoded['errors']}',
-              name: 'OvertimeRemoteDatasource',
-            );
-          }
-
+              decoded['message']?.toString() ?? 'Gagal memulai lembur.';
           return Left(errorMessage);
         } catch (e) {
           developer.log(
             'Failed to parse error response: $e',
             name: 'OvertimeRemoteDatasource',
           );
-          return const Left('Failed to start overtime');
+          return const Left('Gagal memulai lembur.');
         }
       }
     } catch (e, stackTrace) {
       developer.log(
-        '💥 EXCEPTION: $e',
+        'EXCEPTION: $e',
         name: 'OvertimeRemoteDatasource',
         error: e,
         stackTrace: stackTrace,
       );
-      return Left('Exception: ${e.toString()}');
+      return const Left(
+        'Gagal mengirim pengajuan lembur. Periksa koneksi Anda lalu coba lagi.',
+      );
     }
   }
 
@@ -185,15 +173,18 @@ class OvertimeRemoteDatasource {
       if (reason != null) 'reason': reason,
     };
 
-    final response = await http.post(
-      url,
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${authData?.token}',
-      },
-      body: jsonEncode(body),
-    );
+    final http.Response response;
+    try {
+      response = await http
+          .post(
+            url,
+            headers: _jsonHeaders(authData?.token),
+            body: jsonEncode(body),
+          )
+          .timeout(_requestTimeout);
+    } catch (_) {
+      return const Left(_networkError);
+    }
 
     if (response.statusCode == 200) {
       return Right(OvertimeSingleResponseModel.fromJson(response.body));

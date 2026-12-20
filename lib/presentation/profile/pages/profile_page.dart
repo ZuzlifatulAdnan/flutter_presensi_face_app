@@ -239,8 +239,9 @@ class _ProfilePageState extends State<ProfilePage>
           BlocConsumer<LogoutBloc, LogoutState>(
             listener: (context, state) {
               state.maybeWhen(
-                success: () {
-                  AuthLocalDatasource().removeAuthData();
+                success: () async {
+                  await AuthLocalDatasource().clearSession();
+                  if (!context.mounted) return;
                   context.pushReplacement(const LoginPage());
                 },
                 orElse: () {},

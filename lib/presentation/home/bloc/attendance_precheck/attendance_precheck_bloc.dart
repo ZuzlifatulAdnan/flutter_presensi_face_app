@@ -17,8 +17,15 @@ class AttendancePrecheckBloc
     extends Bloc<AttendancePrecheckEvent, AttendancePrecheckState> {
   final AttendanceRemoteDatasource datasource;
 
+  /// Nomor permintaan terakhir. Handler berjalan paralel, jadi respons yang
+  /// datang terlambat (misalnya untuk GPS lama) tidak boleh menimpa respons
+  /// yang lebih baru.
+  int _latestRequest = 0;
+
   AttendancePrecheckBloc(this.datasource) : super(const _Initial()) {
     on<_Fetch>((event, emit) async {
+      final request = ++_latestRequest;
+
       // Saat refresh diam-diam, data lama tetap tampil supaya peta tidak
       // berkedip setiap kali posisi GPS bergeser.
       final previous = state;
@@ -32,6 +39,8 @@ class AttendancePrecheckBloc
         latitude: event.latitude,
         longitude: event.longitude,
       );
+
+      if (request != _latestRequest) return;
 
       result.fold(
         (message) => emit(_Error(message)),

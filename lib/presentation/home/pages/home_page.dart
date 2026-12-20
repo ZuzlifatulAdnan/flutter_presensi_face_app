@@ -651,8 +651,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     return FutureBuilder(
       future: AuthLocalDatasource().getAuthData(),
       builder: (context, snapshot) {
-        String startTime = '08:00';
-        String endTime = '17:00';
+        // Tanpa data shift, jam kerja ditampilkan kosong, bukan jam tebakan.
+        String startTime = '--:--';
+        String endTime = '--:--';
         String workMode = '-';
         String? attendanceAddress;
 
@@ -662,8 +663,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
               authData.defaultShiftDetail?.startTime;
           final rawEnd = authData.user?.shiftKerja?.endTime ??
               authData.defaultShiftDetail?.endTime;
-          startTime = _formatShiftTime(rawStart, '08:00');
-          endTime = _formatShiftTime(rawEnd, '17:00');
+          startTime = _formatShiftTime(rawStart, '--:--');
+          endTime = _formatShiftTime(rawEnd, '--:--');
           workMode =
               _formatWorkMode(authData.user?.workMode ?? authData.workMode);
           attendanceAddress = authData.company?.address;
